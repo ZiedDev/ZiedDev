@@ -1,11 +1,194 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZiedDev</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      background: #ffffff;
+      overflow: hidden;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 40px;
+    }
+
+    .frame {
+      position: relative;
+      display: inline-block;
+      padding: 12px;
+      background: #f7f7f7;
+      border: 1px solid #e2e2e2;
+      border-radius: 3px;
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.12),
+        0 4px 14px rgba(0, 0, 0, 0.06),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    #art-container {
+      position: relative;
+      display: inline-block;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    #dissolve-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+      pointer-events: none;
+      image-rendering: pixelated;
+    }
+
+    #art-image {
+      display: block;
+      max-width: calc(100vw - 106px);
+      max-height: calc(100vh - 106px);
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+    }
+  </style>
 </head>
 <body>
-    <h1>ZiedDev</h1>
+  <div class="frame">
+    <div id="art-container">
+      <img id="art-image" alt="ZiedDev Art" />
+      <canvas id="dissolve-canvas"></canvas>
+    </div>
+  </div>
+
+  <script>
+    const ART_API_URL =
+      "https://api.github.com/repos/ZiedDev/ZiedDev/contents/media/power-art";
+    const ART_BASE_PATH = "./media/power-art/";
+    const IMAGE_PATTERN = /\.(png|jpe?g|gif|webp|avif)$/i;
+    const PIXEL_SIZE = 10;
+    const PHASE_MS = 260;
+
+    const artContainer = document.getElementById("art-container");
+    const artImage = document.getElementById("art-image");
+    const dissolveCanvas = document.getElementById("dissolve-canvas");
+    const ctx = dissolveCanvas.getContext("2d");
+
+    let artUrls = [];
+    let currentIndex = 0;
+    let isAnimating = false;
+
+    async function fetchArtUrls() {
+      const response = await fetch(ART_API_URL);
+      if (!response.ok) {
+        throw new Error(`Failed to fetch art list: ${response.status}`);
+      }
+      const files = await response.json();
+      return files
+        .filter((file) => file.type === "file" && IMAGE_PATTERN.test(file.name))
+        .map((file) => `${ART_BASE_PATH}${encodeURIComponent(file.name)}`);
+    }
+
+    function createShuffledCells(width, height) {
+      const cells = [];
+      for (let y = 0; y < height; y += PIXEL_SIZE) {
+        for (let x = 0; x < width; x += PIXEL_SIZE) {
+          cells.push([x, y]);
+        }
+      }
+      for (let i = cells.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cells[i], cells[j]] = [cells[j], cells[i]];
+      }
+      return cells;
+    }
+
+    function animateCells(cells, mode, onComplete) {
+      const startTime = performance.now();
+      let drawnCount = 0;
+
+      function tick(now) {
+        const progress = Math.min(1, (now - startTime) / PHASE_MS);
+        const targetCount = Math.floor(progress * cells.length);
+
+        while (drawnCount < targetCount) {
+          const [x, y] = cells[drawnCount++];
+          if (mode === "out") {
+            ctx.fillRect(x, y, PIXEL_SIZE, PIXEL_SIZE);
+          } else {
+            ctx.clearRect(x, y, PIXEL_SIZE, PIXEL_SIZE);
+          }
+        }
+
+        if (progress < 1) {
+          requestAnimationFrame(tick);
+        } else {
+          onComplete();
+        }
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    function dissolveToNextArt() {
+      if (isAnimating || artUrls.length < 2) return;
+      isAnimating = true;
+
+      const nextIndex = (currentIndex + 1) % artUrls.length;
+      const width = artImage.clientWidth;
+      const height = artImage.clientHeight;
+
+      dissolveCanvas.width = width;
+      dissolveCanvas.height = height;
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = "#ffffff";
+      ctx.drawImage(artImage, 0, 0, width, height);
+      dissolveCanvas.style.display = "block";
+
+      const cells = createShuffledCells(width, height);
+
+      animateCells(cells, "out", () => {
+        artImage.src = artUrls[nextIndex];
+        const revealCells = createShuffledCells(width, height);
+
+        animateCells(revealCells, "in", () => {
+          dissolveCanvas.style.display = "none";
+          currentIndex = nextIndex;
+          isAnimating = false;
+        });
+      });
+    }
+
+    async function init() {
+      artUrls = await fetchArtUrls();
+      if (!artUrls.length) return;
+
+      artUrls.forEach((url) => {
+        new Image().src = url;
+      });
+
+      currentIndex = Math.floor(Math.random() * artUrls.length);
+      artImage.src = artUrls[currentIndex];
+      artContainer.addEventListener("click", dissolveToNextArt);
+    }
+
+    init();
+  </script>
 </body>
 </html>
