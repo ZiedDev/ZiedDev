@@ -1,0 +1,23 @@
+name: Shuffle ASCII Art
+
+on:
+  schedule:
+    - cron: "0 */12 * * *" # Runs every 12 hours
+  workflow_dispatch: # Allows manual testing
+
+jobs:
+  shuffle:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick random art
+        run: cp "$(find media/ascii-art -maxdepth 1 -type f | shuf -n 1)" media/ascii-art.gif
+
+      - uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: Shuffle ASCII art
+          file_pattern: media/ascii-art.gif
