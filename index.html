@@ -60,10 +60,8 @@
 
     #art-image {
       display: block;
-      max-width: calc(100vw - 106px);
-      max-height: calc(100vh - 106px);
-      width: auto;
-      height: auto;
+      width: min(calc(100vw - 106px), calc(100vh - 106px));
+      height: min(calc(100vw - 106px), calc(100vh - 106px));
       object-fit: contain;
       box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
     }
@@ -157,7 +155,7 @@
       dissolveCanvas.width = width;
       dissolveCanvas.height = height;
       ctx.imageSmoothingEnabled = false;
-      ctx.fillStyle = "#ffffff";
+      ctx.fillStyle = "#e5e7fc";
       ctx.drawImage(artImage, 0, 0, width, height);
       dissolveCanvas.style.display = "block";
 
